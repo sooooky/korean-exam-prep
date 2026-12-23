@@ -3,7 +3,7 @@ const LISTS = ['classes', 'progress', 'library', 'sources', 'exams', 'perfs', 'n
 const TABS = [['setup', '수업 설정'], ['sources', '참고 자료'], ['standards', '성취기준·국어 능력'], ['progress', '진도·시험 범위'], ['search', '기출 검색'], ['library', '내 자료함'], ['exam', '지필평가 만들기'], ['perf', '수행평가 만들기'], ['notes', '세특 다듬기'], ['settings', '설정·백업']];
 const S = { ready: false, lock: '', ask: null, last: 0, err: '', ai: false, lim: {}, save: '', busy: {}, toast: null, undo: {},
   d: Object.fromEntries(LISTS.map(n => [n, new Map()])), prof: { cid: '', baseOn: true },
-  ui: { tab: 'setup', lib: { kind: '출제 지문', title: '', text: '', pages: '' }, libf: '전체', src: { kind: '교육과정', year: String(new Date().getFullYear()), mode: '함께 쓰기' }, std: {}, sq: '', sr: null, pg: {}, ex: { n: { '발문 바꾸기': 2, '〈보기〉 추가': 1, '서술형 전환': 1, '지문 엮기': 0, '어휘·문법': 0 }, lv: '섞어서', std: [], pas: null, mode: '', skip: {} }, sets: null, view: '교사용', open: '', stem: '', outs: ['시험지', '정답과 해설'], docn: ['학생 안내문', '채점 기준표'], cls: '' } };
+  ui: { tab: 'setup', lib: { kind: '출제 지문', title: '', text: '', pages: '' }, libf: '전체', src: { kind: '교육과정', year: String(new Date().getFullYear()), mode: '함께 쓰기' }, std: {}, sq: '', sr: null, pg: {}, ex: { n: { '발문 바꾸기': 2, '〈보기〉 추가': 1, '서술형 전환': 1, '지문 엮기': 0, '어휘·문법': 0 }, tier: '수능·모의평가 수준', lv: '섞어서', std: [], pas: null, mode: '', skip: {} }, sets: null, view: '교사용', open: '', stem: '', outs: ['시험지', '정답과 해설'], docn: ['학생 안내문', '채점 기준표'], cls: '' } };
 let STD = null, db = null, dl = null, uid = '', baseMap = new Map();
 
 // ---------- 그리기
@@ -271,6 +271,7 @@ function change(e, fn, tag) { // 같은 칸을 이어 고치면 되돌리기 한
 }
 const answer = q => q.mc ? NUM[q.opts.findIndex(o => o.id === q.ans)] || '미정' : '서술형';
 const problem = q => { const t = q.opts.map(o => o.t.trim()); return !q.stem.trim() || t.some(v => !v) ? '빈칸이 있습니다. 내용을 채워 주세요.' : new Set(t).size < t.length ? '내용이 같은 선지가 있습니다. 하나를 고쳐 주세요.' : q.mc && !q.opts.some(o => o.id === q.ans) ? '정답을 골라 주세요.' : q.warn; };
+const HARDT = () => S.ui.ex.tier !== '학교 시험 기본';
 const swapMode = l => S.ui.ex.mode || (l.some(p => p.qs?.length) ? '기존 문항 바꾸기' : '새로 만들기');
 const keepQ = p => (p.qs || []).filter(q => !(S.ui.ex.skip[p.id] || []).includes(q.n));
 // 문항을 지문 순서대로 두고, 여러 지문을 엮은 문항은 맨 뒤에 둔다
@@ -283,7 +284,7 @@ function groups(e) {
 const scopeOf = (e, q) => { const p = e.pas.find(v => v.id === q.pid); return p ? [p] : e.pas; };
 // 지문마다 따로 부탁해서 다른 지문의 내용이 섞이지 않게 한다
 function jobs(pas, x) {
-  const lv = i => x.lv === '섞어서' ? ['중', '하', '중', '상'][i % 4] : x.lv, out = [];
+  const lv = i => x.lv === '섞어서' ? (HARDT() ? ['중', '상', '중', '상'] : ['중', '하', '중', '상'])[i % 4] : x.lv, out = [];
   if (swapMode(pas) === '기존 문항 바꾸기') { for (const p of pas) { const w = keepQ(p).map(q => ({ type: '발문 바꾸기', src: q, lv: '' })); if (w.length) out.push({ p: [p], pid: p.id, want: w }); } return out; }
   for (const p of pas) { const w = []; for (const [t, n] of Object.entries(x.n)) if (t !== '지문 엮기') for (let i = 0; i < n; i++) w.push({ type: t, lv: lv(w.length) }); if (w.length) out.push({ p: [p], pid: p.id, want: w }); }
   if (x.n['지문 엮기']) out.push({ p: pas, pid: '', want: Array.from({ length: x.n['지문 엮기'] }, (_, i) => ({ type: '지문 엮기', lv: lv(i) })) });
@@ -293,7 +294,7 @@ function makeExam(fresh) {
   const c = cur(), x = S.ui.ex, pas = picked(), std = pickedStd(c, x.std), J = jobs(pas, x), total = J.reduce((a, j) => a + j.want.length, 0), link = J.some(j => !j.pid);
   const bad = !pas.length ? '출제할 지문을 하나 이상 골라 주세요.' : !total ? '만들 문항을 하나 이상 골라 주세요.' : link && pas.length < 2 ? '지문 엮기는 지문이 두 개 이상 필요합니다.' : link && pas.reduce((a, p) => a + p.text.length, 0) > 60000 ? '엮을 지문이 모두 6만 자를 넘습니다. 지문을 줄여 주세요.' : !std.length ? '사용 중인 성취기준이 없습니다. 참고 자료를 확인해 주세요.' : '';
   if (bad) { S.busy['exam!'] = bad; return draw(); }
-  const B = Host.copy() ? 8 : 3;
+  const B = Host.copy() ? 6 : 3;
   work('exam', `문항 ${total}개를 만들고 있습니다. 몇 분 걸릴 수 있습니다.`, async (o, tell) => {
     const ref = await refs(['평가 지침'], ['지필', '배점', '서술형', '논술형', '난이도', '선행', '문항']);
     let e = fresh ? null : exam(); const made = [], bare = p => ({ id: p.id, title: p.title, kind: p.kind, text: p.text, cut: !!p.cut }), base = e ? e.pas : [];
@@ -303,7 +304,7 @@ function makeExam(fresh) {
       tell(`${step}${name} 문항 ${j.want.length}개를 만들고 있습니다.`);
       // 엮는 문항은 시험지에 이미 있는 지문까지 포함한 (가), (나) 순서를 쓴다
       const seq = [...base, ...pas.filter(p => !base.some(b => b.id === p.id))], use = j.pid ? [seq.find(p => p.id === j.pid)] : seq;
-      const got = (await AI.items({ cls: c, pas: use, points: points(c), std, abil: abil(), ref, want: j.want, old: j.want[0].src ? [] : j.p[0].qs, had: (e ? S.d.exams.get(e.id)?.items || [] : []).filter(q => q.pid === j.pid).map(q => q.stem) }, { ...o, modelTier: 'complex', step: step + name })).map(q => ({ ...q, pid: j.pid }));
+      const got = (await AI.items({ cls: c, pas: use, points: points(c), std, abil: abil(), ref, hard: HARDT(), want: j.want, old: j.want[0].src ? [] : j.p[0].qs, had: (e ? S.d.exams.get(e.id)?.items || [] : []).filter(q => q.pid === j.pid).map(q => q.stem) }, { ...o, modelTier: 'complex', step: step + name })).map(q => ({ ...q, pid: j.pid }));
       if (!got.length) continue;
       const now = e && S.d.exams.get(e.id), all = [...(now?.pas || []), ...seq.filter(p => (j.pid ? p.id === j.pid : true) && !now?.pas.some(b => b.id === p.id)).map(bare)];
       if (!e) { e = put('exams', { cid: c.id, name: `${c.sem}학기 ${c.exam}`, pas: all, items: order(all, got) }); ui({ eid: e.id }); } else { if (!now) return; S.d.exams.set(e.id, { ...now, pas: all }); change(e, l => order(all, [...l, ...got])); }
@@ -322,6 +323,7 @@ async function check(eid, ids, o, tell) {
     if (!now) return;
     put('exams', { ...now, items: now.items.map(q => { const k = part.findIndex(p => p.id === q.id); if (k < 0 || JSON.stringify([q.stem, q.box, q.opts, q.ans]) !== JSON.stringify([part[k].stem, part[k].box, part[k].opts, part[k].ans])) return q;
       const a = r.find(v => +v?.no === k + 1); if (!a) return { ...q, warn: q.warn || '다시 풀어 본 결과가 오지 않았습니다. 직접 확인해 주세요.' };
+      q = { ...q, soft: a.lv === '하' || (typeof a.easy === 'string' && a.easy.trim()) ? (typeof a.easy === 'string' && a.easy.trim()) || '한 곳만 확인하면 풀립니다.' : '' };
       const issue = typeof a.issue === 'string' ? a.issue.trim() : ''; if (!q.mc) return { ...q, warn: issue, ok: issue ? '' : 'yes' };
       const got = (Array.isArray(a.ans) ? a.ans : [a.ans]).map(Number), mine = q.opts.findIndex(v => v.id === q.ans) + 1, same = got.length === 1 && got[0] === mine;
       return same && !issue ? { ...q, warn: '', ok: 'yes' } : { ...q, ok: '', warn: (same ? '' : `다시 풀었을 때 답이 ${got.map(v => NUM[v - 1] || '없음').join(', ')}${got.length > 1 ? ' 여러 개로' : '로'} 나왔습니다(정답표는 ${NUM[mine - 1] || '미정'}). `) + issue }; }) });
@@ -349,6 +351,7 @@ function Exam() {
   <${G} l="지문">${lib.length ? html`<div class="row">${lib.map(l => html`<${Chip} on=${pk.includes(l.id)} pick=${() => sub('ex', { pas: flip(pk, l.id) })}>${l.title}<//>`)}</div>` : html`<p>자료함에 지문이 없습니다. <button class="link" onClick=${() => go('library')}>지문 넣으러 가기</button></p>`}<//>
   ${glued.map(l => html`<div class="warn" key=${l.id}><p><strong>‘${l.title}’에 지문과 문항이 한데 섞여 있습니다.</strong> 나누어 넣어야 다른 지문의 문항과 섞이지 않습니다.</p><div><button class="b" onClick=${() => { openSets(l.text, l.title, l.kind, l.id); go('library'); }}>지문별로 나누기</button></div></div>`)}
   <${G} l="만드는 방식"><div class="row">${['기존 문항 바꾸기', '새로 만들기'].map(m => html`<${Chip} on=${M === m} pick=${() => sub('ex', { mode: m })}>${m}<//>`)}</div><//>
+  <${G} l="시험 수준"><${Chips} all=${['수능·모의평가 수준', '학교 시험 기본']} val=${x.tier} set=${v => sub('ex', { tier: v })}/><p class="mut">${HARDT() ? '여러 곳을 이어 추론해야 풀리고, 오답도 그럴듯하게 만듭니다. ‘섞어서’는 중과 상을 번갈아 냅니다.' : '수업 내용을 이해했는지 확인하는 수준으로 만듭니다.'}</p><//>
   ${M === '기존 문항 바꾸기' ? html`<${G} l=${`바꿀 문항 (모두 ${n}개)`}><p class="mut">문항마다 딸린 지문 안에서만 새 문항으로 바꿉니다.</p>${P.map(l => l.qs?.length ? html`<div class="col s" key=${l.id}><span>${l.title}</span><div class="row">${l.qs.map(q => html`<${Chip} on=${!(x.skip[l.id] || []).includes(q.n)} pick=${() => sub('ex', { skip: { ...x.skip, [l.id]: flip(x.skip[l.id] || [], q.n) } })}>${q.n}번<//>`)}</div></div>` : html`<p class="mut" key=${l.id}>‘${l.title}’에는 딸린 문항이 없습니다. ‘새로 만들기’에서 만들 수 있습니다.</p>`)}<//>` : html`<${G} l=${`지문 하나에 만들 문항 (모두 ${n}개)`}><div class="three">${Object.keys(x.n).map(t => html`<div class="row sb"><span>${t === '지문 엮기' ? '지문 엮기(전체)' : t}</span><${Step} v=${x.n[t]} l=${t} set=${v => setN(t, v)}/></div>`)}</div><//>
   <${G} l="난이도"><${Chips} all=${['섞어서', '하', '중', '상']} val=${x.lv} set=${v => sub('ex', { lv: v })}/><//>`}
   <details><summary>성취기준 직접 고르기 (${x.std.length ? x.std.length + '개 고름' : '고르지 않으면 지문에 맞게 정합니다'})</summary><div class="list" style="margin-top:8px">${standards(c.sub).map(s => html`<button aria-pressed=${x.std.includes(s.c)} onClick=${() => sub('ex', { std: flip(x.std, s.c) })}><span><strong>[${s.c}]</strong> ${s.t}</span></button>`)}</div></details>
@@ -363,7 +366,7 @@ function Exam() {
   <section class="box col"><h2>내보내기</h2><${Chips} all=${['시험지', '정답과 해설', '이원목적분류표']} val=${S.ui.outs} set=${v => ui({ outs: v })}/><div class="row"><button class="b p" onClick=${() => exportExam(e)}>워드 파일로 내려받기</button><button class="b" onClick=${() => { del('exams', e.id, e.name + ' 시험지를'); ui({ eid: '' }); }}>이 시험지 지우기</button></div><p class="mut">워드 파일(DOCX)은 한글에서 열어 HWP로 저장할 수 있습니다.</p></section>` : null}` : null}`;
 }
 function Q({ e, q, i, T }) {
-  const set = (p, tag, soft) => change(e, l => l.map(z => z.id === q.id ? { ...z, ...(typeof p === 'function' ? p(z) : p), ...(soft ? {} : { ok: '' }) } : z), tag), bad = problem(q), AGAIN = '직접 고친 문항입니다. 정답이 하나뿐인지 다시 확인해 주세요.', es = S.ui.stem === q.id;
+  const set = (p, tag, soft) => change(e, l => l.map(z => z.id === q.id ? { ...z, ...(typeof p === 'function' ? p(z) : p), ...(soft ? {} : { ok: '', soft: '' }) } : z), tag), bad = problem(q), AGAIN = '직접 고친 문항입니다. 정답이 하나뿐인지 다시 확인해 주세요.', es = S.ui.stem === q.id;
   if (!T) return html`<article class="q"><h3>${i + 1}. ${q.stem} [${q.pt}점]</h3>${q.box ? html`<div class="card pre"><span style="text-align:center">〈보기〉</span>${q.box}</div>` : null}${q.opts.map((o, j) => html`<div class="o"><span>${NUM[j]}</span><span>${o.t}</span></div>`)}</article>`;
   const swap = (j, d) => set(z => { const o = [...z.opts], n = j + d; if (n < 0 || n >= o.length) return {}; [o[j], o[n]] = [o[n], o[j]]; return { opts: o }; }, '', true);
   return html`<article class="q"><p class="mut">${q.type}${q.std ? ` · [${q.std}]` : ''}${q.ab.length ? ' · ' + q.ab.join(', ') : ''} · 난이도 ${q.lv}</p>
@@ -373,8 +376,8 @@ function Q({ e, q, i, T }) {
       <div class="row"><button class="b" onClick=${() => swap(j, -1)}>위로</button><button class="b" onClick=${() => swap(j, 1)}>아래로</button><button class="b" disabled=${right} onClick=${() => set({ ans: o.id, why: '', warn: '정답을 바꿨습니다. 발문과 다른 선지가 새 정답에 맞는지 확인하고 해설을 써 주세요.' })}>정답으로 지정</button><button class="b p" disabled=${S.busy[k]} onClick=${() => work(k, '바꿀 표현을 찾고 있습니다.', async z => { const l = await AI.option(q, o, scopeOf(e, q), z); ui({ sug: { id: o.id, l } }); })}>AI 제안 받기</button></div><${Busy} k=${k}/>
       ${sg ? sg.map(v => html`<button class="card" onClick=${() => { setO({ t: v.t, why: v.why }); ui({ sug: null }); }}><span class="mut">${v.k}</span><strong>${v.t}</strong><span class="mut">${v.why}</span></button>`) : null}</div>` : null}</div>`; })}
   ${bad ? html`<div class="warn"><p><strong>확인 필요</strong> ${bad}</p>${bad === q.warn ? html`<div><button class="b" onClick=${() => set({ warn: '' }, '', true)}>확인했습니다</button></div>` : null}</div>` : null}
-  <p class="mut pre">${q.mc ? `정답 ${answer(q)}${q.why ? ' · ' + q.why : ''}` : `모범답안: ${q.model}\n채점 요소: ${q.rubric}`}${q.ok ? '\n정답을 가리고 다시 풀어도 같은 결과가 나왔습니다.' : ''}</p>
-  <div class="row"><button class="b" onClick=${() => ui({ stem: es ? '' : q.id })}>${es ? '고치기 마침' : '발문·해설 고치기'}</button>${q.mc ? html`<button class="b" onClick=${() => set(z => { const o = [...z.opts]; for (let a = o.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [o[a], o[b]] = [o[b], o[a]]; } return { opts: o }; }, '', true)}>선지 순서 섞기</button>` : null}<${Step} v=${q.pt} min=${1} max=${30} u="점" l="배점" set=${v => set({ pt: v }, 'p' + q.id, true)}/><button class="b" onClick=${() => change(e, l => l.filter(z => z.id !== q.id))}>문항 빼기</button></div></article>`;
+  <p class="mut pre">${q.mc ? `정답 ${answer(q)}${q.why ? ' · ' + q.why : ''}` : `모범답안: ${q.model}\n채점 요소: ${q.rubric}`}${q.ok ? '\n정답을 가리고 다시 풀어도 같은 결과가 나왔습니다.' : ''}</p>${q.path ? html`<details><summary>풀이 근거</summary><p class="pre mut">${q.path}</p></details>` : null}${q.soft ? html`<p class="mut"><strong>쉬울 수 있음</strong> ${q.soft} 아래 ‘난도 높이기’로 다시 쓸 수 있습니다.</p>` : null}
+  <div class="row"><button class="b" onClick=${() => ui({ stem: es ? '' : q.id })}>${es ? '고치기 마침' : '발문·해설 고치기'}</button>${q.mc ? html`<button class="b" onClick=${() => set(z => { const o = [...z.opts]; for (let a = o.length - 1; a > 0; a--) { const b = Math.floor(Math.random() * (a + 1)); [o[a], o[b]] = [o[b], o[a]]; } return { opts: o }; }, '', true)}>선지 순서 섞기</button>` : null}<${Step} v=${q.pt} min=${1} max=${30} u="점" l="배점" set=${v => set({ pt: v }, 'p' + q.id, true)}/><button class="b" onClick=${() => change(e, l => l.filter(z => z.id !== q.id))}>문항 빼기</button>${q.stem ? html`<button class="b" disabled=${S.busy['hd' + q.id]} onClick=${() => work('hd' + q.id, '더 어려운 문항으로 다시 쓰고 있습니다.', async (o, tell) => { const n = await AI.harder(q, scopeOf(e, q), standards((S.d.classes.get(e.cid) || cur()).sub), { ...o, modelTier: 'complex' }); if (!n) throw new Error('쓸 수 있는 문항이 오지 않았습니다. 다시 눌러 주세요.'); if (!S.d.exams.get(e.id)?.items.some(z => z.id === q.id)) return; set({ ...n, warn: n.warn || AGAIN.replace('직접 고친', '난도를 높여 다시 쓴') }); if (!Host.copy()) await check(e.id, [q.id], o, tell); })}>난도 높이기</button>` : null}</div><${Busy} k=${'hd' + q.id}/></article>`;
 }
 
 // ---------- 8 수행평가
