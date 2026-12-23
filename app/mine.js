@@ -33,7 +33,7 @@ const Draft = (() => {
     const same = full.filter(i => full.some(j => j !== i && bare(o[j]) === bare(o[i]))); if (same.length) r.push(`내용이 같은 선지: ${nums(same)}`);
     if (full.length > 3) for (const i of full) { const m = full.filter(j => j !== i).reduce((s, j) => s + o[j].length, 0) / (full.length - 1), d = o[i].length; if (d > m * 1.5 || d < m * .6) r.push(`${C[i]}만 ${d > m ? '깁니다' : '짧습니다'} (${d}자, 나머지 평균 ${Math.round(m)}자).${i === a ? ' 정답이라 눈에 띌 수 있습니다.' : ''}`); }
     const strong = full.filter(i => /항상|언제나|오직|전혀|반드시|절대로|유일|완전히/.test(o[i].replace(/[‘“'"][^’”'"]*[’”'"]/g, ''))); if (strong.length) r.push(`단정하는 말이 있어 바로 지워질 수 있는 선지: ${nums(strong)}`);
-    const end = full.map(i => bare(o[i]).slice(-1)), odd = full.filter((_, i) => end.filter(e => e === end[i]).length === 1); if (full.length > 3 && odd.length === 1) r.push(`${C[odd[0]]}만 끝맺는 말이 다릅니다.`);
+    const end = full.map(i => bare(o[i]).slice(-1)), odd = full.filter((_, i) => end.filter(e => e === end[i]).length === 1); if (full.length > 3 && odd.length === 1 && !full.every(i => /^[ㄱ-ㅎ,\s]+$/.test(o[i]))) r.push(`${C[odd[0]]}만 끝맺는 말이 다릅니다.`);
     if (/보\s*기/.test(q.stem) && !q.box.trim()) r.push('발문에 〈보기〉가 나오지만 〈보기〉가 비어 있습니다.');
     if (q.box.trim() && !/보\s*기/.test(q.stem + o.join(''))) r.push('〈보기〉가 있지만 발문과 선지에서 쓰지 않습니다.');
     if (pas.trim()) { const src = bare(pas + q.box), miss = []; full.forEach(i => { for (const m of o[i].matchAll(/[‘'“"]([^’'”"]{2,60})[’'”"]/g)) if (m[1].split(/…|\.{3}|⋯/).some(p => bare(p) && !src.includes(bare(p)))) miss.push(`${C[i]} ‘${m[1]}’`); }); if (miss.length) r.push(`지문과 〈보기〉에 그대로 나오지 않는 인용: ${miss.join(', ')}`); }
