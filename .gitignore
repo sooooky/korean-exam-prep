@@ -1,0 +1,6 @@
+node_modules/
+*.hwp
+*.hwpx
+*.docx
+*.pdf
+*백업*.json
