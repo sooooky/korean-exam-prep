@@ -4,7 +4,7 @@
 
 ## 명령어
 - 실행: `npx serve app` 처럼 아무 정적 서버로 연다. (`file://`로는 안 됨)
-- 시험: `LC_ALL=C.UTF-8 node tests/e2e.cjs` (playwright 필요, AI 답은 가짜)
+- 시험: `LC_ALL=C.UTF-8 node tests/e2e.cjs`, `node tests/mine.cjs` 를 동시에 돌린다. (playwright 필요, AI 답은 가짜)
 - `lib/anthropic.min.js` 다시 만들기: `import A from '@anthropic-ai/sdk'; window.AnthropicSDK=A;` 를 esbuild `--bundle --minify --format=iife --platform=browser` 로 묶는다.
 
 ## 구조
@@ -14,6 +14,7 @@
 - 출제 난도는 `ai.js`의 `HARD`(수능·모의평가 수준), `TRAPS`(오답 만드는 방법), `EASY`가 정한다. 기출 원문은 저장소에 싣지 않는다.
 - 기준 문항(`prof.gold`)은 선생님이 화면에 등록해 본인 브라우저에만 저장된다. 선생님 문항이나 작품 원문을 저장소에 넣지 않는다.
 - `sets.js`: `[1~3] 다음 글을 읽고` 묶음을 지문과 딸린 문항으로 나눈다. 문항은 `pid`로 지문에 묶이고, 출제 요청은 지문마다 따로 보낸다.
+- `mine.js`: 내 문항 다듬기. `Draft.read`(나누기)와 `Draft.check`(형식 점검)는 AI 없이 브라우저에서만 돈다. `AI.coach`는 교사가 고른 범위(지문까지, 문항만, 고른 선지만)만 요청문에 넣고, 문항은 교사가 누를 때만 바뀐다.
 - `files.js`: PDF·HWP·HWPX·DOCX·TXT 읽기. `docx.js`: 워드 만들기. `std.json`: 성취기준.
 
 ## 원칙

@@ -1,9 +1,9 @@
 const { html, render } = htmPreact;
-const LISTS = ['classes', 'progress', 'library', 'sources', 'exams', 'perfs', 'notes'];
-const TABS = [['setup', '수업 설정'], ['sources', '참고 자료'], ['standards', '성취기준·국어 능력'], ['progress', '진도·시험 범위'], ['search', '기출 검색'], ['library', '내 자료함'], ['exam', '지필평가 만들기'], ['perf', '수행평가 만들기'], ['notes', '세특 다듬기'], ['settings', '설정·백업']];
+const LISTS = ['classes', 'progress', 'library', 'sources', 'exams', 'perfs', 'notes', 'drafts'];
+const TABS = [['setup', '수업 설정'], ['sources', '참고 자료'], ['standards', '성취기준·국어 능력'], ['progress', '진도·시험 범위'], ['search', '기출 검색'], ['library', '내 자료함'], ['mine', '내 문항 다듬기'], ['exam', '지필평가 만들기'], ['perf', '수행평가 만들기'], ['notes', '세특 다듬기'], ['settings', '설정·백업']];
 const S = { ready: false, lock: '', ask: null, last: 0, err: '', ai: false, lim: {}, save: '', busy: {}, toast: null, undo: {},
   d: Object.fromEntries(LISTS.map(n => [n, new Map()])), prof: { cid: '', baseOn: true },
-  ui: { tab: 'setup', lib: { kind: '출제 지문', title: '', text: '', pages: '' }, libf: '전체', src: { kind: '교육과정', year: String(new Date().getFullYear()), mode: '함께 쓰기' }, std: {}, sq: '', sr: null, pg: {}, ex: { n: { '발문 바꾸기': 2, '〈보기〉 추가': 1, '서술형 전환': 1, '지문 엮기': 0, '어휘·문법': 0 }, tier: '수능·모의평가 수준', lv: '섞어서', std: [], pas: null, mode: '', skip: {}, tie: false, ref: '' }, sets: null, view: '교사용', open: '', stem: '', outs: ['시험지', '정답과 해설'], docn: ['학생 안내문', '채점 기준표'], cls: '' } };
+  ui: { tab: 'setup', mine: { id: '', t: '', w: {} }, lib: { kind: '출제 지문', title: '', text: '', pages: '' }, libf: '전체', src: { kind: '교육과정', year: String(new Date().getFullYear()), mode: '함께 쓰기' }, std: {}, sq: '', sr: null, pg: {}, ex: { n: { '발문 바꾸기': 2, '〈보기〉 추가': 1, '서술형 전환': 1, '지문 엮기': 0, '어휘·문법': 0 }, tier: '수능·모의평가 수준', lv: '섞어서', std: [], pas: null, mode: '', skip: {}, tie: false, ref: '' }, sets: null, view: '교사용', open: '', stem: '', outs: ['시험지', '정답과 해설'], docn: ['학생 안내문', '채점 기준표'], cls: '' } };
 let STD = null, db = null, dl = null, uid = '', baseMap = new Map();
 
 // ---------- 그리기
@@ -494,13 +494,13 @@ function Ask() {
   const a = S.ask, give = t => { const e = a.give(t); if (e) { a.err = e; draw(); } };
   const copy = () => navigator.clipboard.writeText(a.prompt).then(() => { a.copied = true; draw(); }, () => { a.err = '자동으로 복사하지 못했습니다. ‘요청문 보기’를 열어 직접 복사해 주세요.'; draw(); });
   return html`<dialog class="ask" aria-labelledby="askh" ref=${e => { if (e && !e.open) e.showModal(); }} onCancel=${e => { e.preventDefault(); a.stop(); }}><div class="col l"><div class="row sb"><h2 id="askh">${a.kind}${a.step ? html`<span class="mut" style="display:block;font-weight:400">${a.step}</span>` : null}</h2><button class="b" onClick=${a.stop}>그만두기</button></div>
-  <section class="col"><h3>1. 요청문을 복사해 AI 채팅에 붙여 넣으세요</h3>${a.kind === '정답 다시 풀기' ? html`<p><strong>반드시 새 대화를 열어 주세요.</strong> 문항을 만든 대화에 이어서 넣으면 AI가 이미 정답을 알고 있습니다.</p>` : null}${a.images ? html`<p><strong>고르신 사진 ${a.images}장도 채팅에 함께 올려 주세요.</strong></p>` : null}${a.web ? html`<p>채팅에서 웹 검색을 켜야 정확합니다.</p>` : null}
+  <section class="col"><h3>1. 요청문을 복사해 AI 채팅에 붙여 넣으세요</h3>${a.kind === '정답 다시 풀기' ? html`<p><strong>반드시 새 대화를 열어 주세요.</strong> 문항을 만든 대화에 이어서 넣으면 AI가 이미 정답을 알고 있습니다.</p>` : null}${a.secret ? html`<p><strong>시험 전 문항이니 Claude의 시크릿 채팅(Incognito)을 권합니다.</strong> 새 대화 화면에서 켤 수 있고, 모델 학습에 쓰이지 않습니다. 보낸 글이 AI 회사 서버를 거치는 것은 같습니다.</p>` : null}${a.images ? html`<p><strong>고르신 사진 ${a.images}장도 채팅에 함께 올려 주세요.</strong></p>` : null}${a.web ? html`<p>채팅에서 웹 검색을 켜야 정확합니다.</p>` : null}
   <div class="row"><button class="b p" onClick=${copy}>${a.copied ? '다시 복사' : '요청문 복사'}</button>${[['Claude', 'https://claude.ai/new'], ['ChatGPT', 'https://chatgpt.com/'], ['Gemini', 'https://gemini.google.com/app']].map(([n, u]) => html`<a class="b" href=${u} target="_blank" rel="noreferrer">${n} 열기</a>`)}</div>${a.copied ? html`<p role="status" class="mut">복사했습니다(${a.prompt.length.toLocaleString()}자). 채팅에 붙여 넣고 보내세요.</p>` : null}
   <details><summary>요청문 보기</summary><textarea readonly rows="8" aria-label="요청문" onFocus=${e => e.target.select()}>${a.prompt}</textarea></details></section>
   <section class="col"><h3><label for="ans">2. 받은 답을 복사해 여기에 붙여 넣으세요</label></h3><textarea id="ans" rows="7" onPaste=${e => setTimeout(() => give(e.target.value))}></textarea>${a.err ? html`<p class="err" role="alert">${a.err}</p>` : null}<div><button class="b p" onClick=${() => give(val('ans'))}>답 넣기</button></div></section></div></dialog>`;
 }
 
-const VIEW = { setup: Setup, sources: Sources, standards: Standards, progress: Progress, search: Search, library: Library, exam: Exam, perf: Perf, notes: Notes, settings: Settings };
+const VIEW = { setup: Setup, sources: Sources, standards: Standards, progress: Progress, search: Search, library: Library, mine: Mine, exam: Exam, perf: Perf, notes: Notes, settings: Settings };
 function App() {
   if (S.lock) return html`<${Lock}/>`;
   if (!S.ready || !STD) return html`<p class="boot" role="status">${S.err || '저장된 자료를 불러오는 중입니다.'}</p>`;

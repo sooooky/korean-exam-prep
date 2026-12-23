@@ -95,7 +95,7 @@ const Host = (() => {
     if (o.signal?.aborted) return no({ code: 'cancelled' });
     const done = f => v => { o.signal?.removeEventListener('abort', stop); asker(null); f(v); }, stop = () => done(no)({ code: 'cancelled' });
     o.signal?.addEventListener('abort', stop);
-    asker({ prompt: prompt + (wantJson ? CODE : ''), kind: o.kind || '', step: o.step || '', images: o.images?.length || 0, web: !!o.webSearch, stop, give: t => {
+    asker({ prompt: prompt + (wantJson ? CODE : ''), kind: o.kind || '', step: o.step || '', images: o.images?.length || 0, web: !!o.webSearch, secret: !!o.secret, stop, give: t => {
       if (!t.trim()) return '받은 답을 붙여 넣어 주세요.';
       if (!wantJson) { done(ok)(t.trim()); return ''; }
       const v = parse(t); if (v === undefined) return '답을 읽지 못했습니다. AI가 답을 끝까지 썼는지 보고, 코드 블록의 복사 단추로 복사해 붙여 넣어 주세요.';
