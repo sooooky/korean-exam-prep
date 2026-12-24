@@ -111,14 +111,6 @@ lure에는 그 선지를 고르는 학생이 지문을 어떻게 이해하고 �
 - ㉮와 ㉯는 모두 쓸모에 맞추어 어떤 정보를 버렸다는 점에서 노선도와 다르지 않겠군.
 - ㉮에 적힌 말은 지도의 정확성을 높이지는 않지만, 읽는 이가 지도를 잘못 쓰는 일을 줄이겠군.
 </예시>`;
-  // 한 번에 써내면 얕아진다. 초안을 쓰고 풀어 보고 고친 뒤에 답하게 한다
-  const DRAFT = `작업 순서: 답을 바로 쓰지 않습니다. 먼저 생각과 초안을 글로 쓰면서 고칩니다.
-1. 지문의 갈래를 밝히고, 이 지문에서 물을 만한 국어 능력을 다섯 가지 이상 적습니다. 그 가운데 깊이 물을 수 있는 것을 문항마다 하나씩 고릅니다.
-2. 문항마다 발문, 〈보기〉, 다섯 선지의 초안을 씁니다.
-3. 지문을 한 번 읽은 고3 학생이 되어 초안을 풉니다. 선지마다 '선지만 보고 판정', '한 줄만 찾아 판정', '글 전체를 따져 판정' 가운데 무엇인지 적습니다.
-4. '글 전체를 따져 판정'이 세 개보다 적으면, 선지의 낱말이 아니라 묻는 내용을 바꾸어 다시 쓰고 3을 되풀이합니다.
-5. 다른 교사가 되어 정답이 하나뿐인지, 이의를 제기할 만한 선지가 없는지 지문과 대조하고 고칩니다.
-6. 고친 결과만 마지막 답에 넣습니다. 초안을 그대로 옮기지 않습니다.`;
   const EASY = '난도 기준: 학교 수업을 성실히 들은 학생이 풀 수 있는 기본 수준입니다. 하는 내용 확인, 중은 두 정보를 잇는 이해, 상은 〈보기〉나 새로운 상황에 적용하는 문항입니다.';
   // 선생님이 직접 낸 문항을 난도와 문체의 기준으로 보여 준다
   const goldOf = g => g ? `
@@ -164,14 +156,14 @@ ${had.length ? '\n[이미 만든 발문: 겹치지 않게]\n' + had.join('\n') :
 
 ${STEM}
 
-${hard ? HARD + '\n\n' + MODEL + '\n\n' + DRAFT : EASY}
+${hard ? HARD + '\n\n' + MODEL : EASY}
 
 ${Terms.text()}
 
 ${RULES}
 
 답은 JSON 배열만 씁니다. 각 원소는 다음 모양입니다.
-${ITEM}`, { ...o, draft: !!hard, kind: '문항 만들기', has: { arr: 1, k: 'stem' } }).then(r => L(r).map((q, i) => { const n = clean(q, want[i], std); return n && want[i]?.box ? { ...n, box: want[i].box, bfix: true } : n; }).filter(Boolean));
+${ITEM}`, { ...o, kind: '문항 만들기', has: { arr: 1, k: 'stem' } }).then(r => L(r).map((q, i) => { const n = clean(q, want[i], std); return n && want[i]?.box ? { ...n, box: want[i].box, bfix: true } : n; }).filter(Boolean));
   }
   // 구절을 옮긴 선지가 많으면 볼 곳을 알려 주는 셈이라 쉬워진다
   const cite = q => { const n = q.mc && !q.box ? q.opts.filter(o => /[‘'“"][^’'”"]{2,}[’'”"]/.test(o.t)).length : 0; return n > 2 ? `선지 ${n}개가 지문 구절을 옮겨 써서 그 줄만 찾아보면 풀릴 수 있습니다.` : ''; };
@@ -290,14 +282,12 @@ ${HARD}
 
 ${MODEL}
 
-${DRAFT}
-
 ${Terms.text()}
 
 ${RULES}
 
 답은 위 순서대로 원소 ${qs.length}개인 JSON 배열만 씁니다.
-[${ITEM}]`, { ...o, draft: true, kind: '난도 높이기', has: { arr: 1, k: 'stem' } }).then(r => L(r).slice(0, qs.length).map((v, i) => { const q = qs[i], n = clean(v, { type: q.type === '직접 추가' ? (q.mc ? '발문 바꾸기' : '서술형 전환') : q.type }, std); return n && { ...n, id: q.id, pid: q.pid, ...(q.bfix ? { box: q.box, bfix: true } : {}), type: q.type, pt: q.pt, std: n.std || q.std }; }).filter(Boolean));
+[${ITEM}]`, { ...o, kind: '난도 높이기', has: { arr: 1, k: 'stem' } }).then(r => L(r).slice(0, qs.length).map((v, i) => { const q = qs[i], n = clean(v, { type: q.type === '직접 추가' ? (q.mc ? '발문 바꾸기' : '서술형 전환') : q.type }, std); return n && { ...n, id: q.id, pid: q.pid, ...(q.bfix ? { box: q.box, bfix: true } : {}), type: q.type, pt: q.pt, std: n.std || q.std }; }).filter(Boolean));
 
   const crit = f => [f.act.length && '원하는 활동: ' + f.act.join(', '), f.focus.length && '평가 초점: ' + f.focus.join(', '), f.want && '선생님이 바라는 점: ' + f.want, `${f.n}차시, ${f.mode}, 생성형 AI ${f.gen}`].filter(Boolean).join('\n');
   const perf = (c, f, std, pas, points, ref, sub) => `당신은 고등학교 국어 교사의 수행평가 설계를 돕습니다. 학교 수업 시간 안에 끝낼 수 있고, 과정이 관찰되며, 집에서 해 오는 과제가 아니어야 합니다. ${BASE}
