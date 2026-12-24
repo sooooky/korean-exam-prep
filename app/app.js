@@ -37,7 +37,7 @@ const prof = p => { S.prof = { ...S.prof, ...p }; mark('profile', S.prof); draw(
 let tt = 0;
 function toast(t, undo) { clearTimeout(tt); S.toast = { t, undo }; tt = setTimeout(() => { S.toast = null; draw(); }, undo ? 9000 : 4000); draw(); }
 
-Terms.use(() => ({ add: S.prof.termAdd, drop: S.prof.termDrop }));
+Terms.use(() => ({ add: S.prof.termAdd, drop: S.prof.termDrop, form: S.prof.form }));
 async function boot() {
   const h = location.hash.slice(1); if (TABS.some(t => t[0] === h)) S.ui.tab = h;
   S.lock = await Host.state(); draw();
@@ -399,6 +399,23 @@ function Gold() {
   ${l ? html`<div class="col" id="gsets"><h3>파일이 길어 지문별로 나누었습니다</h3><p class="mut">기준으로 삼을 지문만 넣어 주세요. 정답과 정답률을 적으면 함께 들어갑니다. 남은 글자 수는 ${Math.max(0, room).toLocaleString()}자입니다.</p><div class="list">${l.map((s, i) => { const n = block(s).length, over = n > room, on = s.qs.some(q => q.on); return html`<div class="col s" key=${i}><div class="row sb"><strong>${s.title}</strong>${s.put ? html`<div class="row"><strong>넣었습니다</strong><button class="link" aria-label=${s.title + ' 빼기'} onClick=${() => drop(i)}>빼기</button></div>` : html`<button class="b p" aria-label=${s.title + ' 넣기'} disabled=${over || !on} onClick=${() => add(i)}>넣기</button>`}</div><p class="mut">${s.text.replace(/\s+/g, ' ').slice(0, 70)}…</p>${s.put ? null : html`<p class=${over ? 'err' : 'mut'}>${n.toLocaleString()}자${over ? ' · 남은 글자 수를 넘습니다. 뺄 문항의 번호를 눌러 주세요.' : ''}</p>${s.qs.map((q, k) => html`<div class="row" key=${k}><${Chip} on=${q.on} pick=${() => setQ(i, k, { on: !q.on })}>${q.n}번<//><div style="flex:1 1 180px"><${In} v=${q.note} disabled=${!q.on} aria-label=${`${s.title} ${q.n}번 정답과 정답률`} set=${v => setQ(i, k, { note: v.slice(0, 200) })} placeholder="예: 정답 ③, 정답률 35%"/></div></div>`)}`}</div>`; })}</div><div><button class="b" onClick=${() => ui({ gold: null })}>고르기 마침</button></div></div>` : null}
   <${F} l="직접 내신 문항" id="xg"><${In} id="xg" rows="8" v=${g} set=${v => { if (v.length > GMAX) toast(`${GMAX.toLocaleString()}자를 넘는 뒷부분은 넣지 못했습니다.`); prof({ gold: v.slice(0, GMAX) }); }} placeholder="원하는 난도의 문항을 지문, 〈보기〉, 선지, 정답까지 붙여 넣어 주세요. ‘정답률 35%’처럼 결과도 적으면 더 좋습니다."/><span class="mut">${g.length.toLocaleString()}자 / ${GMAX.toLocaleString()}자. 학교 이름이나 학생 정보가 있으면 지워 주세요. 문항을 만들거나 난도를 높일 때마다 함께 보냅니다. 문항 내용은 옮기지 않고 난도와 묻는 방식만 본받게 합니다.</span><//></div></details>`;
 }
+// 교재에서 고른 문항으로 국어 용어와 문항 형식을 익히게 한다. 지문은 빼고, 고른 문항만 저장한다
+const FMAX = 5000;
+function readForm(files) {
+  if (!files.length) return;
+  work('form', '파일을 읽고 있습니다.', async (o, tell) => {
+    const got = []; for (const f of files) for (const t of Terms.pull(await Files.read(f, { tell }))) if (!got.includes(t)) got.push(t);
+    if (o.signal.aborted) return;
+    if (!got.length) throw new Error('전개 방식, 서술상 특징, 표현상 특징, 말하기 방식을 묻는 5지선다를 찾지 못했습니다. 해설지가 아니라 문제가 실린 파일인지 확인해 주세요.');
+    ui({ form: got }); toast(`문항 ${got.length}개를 찾았습니다. 본보기로 쓸 문항을 골라 주세요.`);
+  });
+}
+function Form() {
+  const on = S.prof.form || [], L = [...on, ...(S.ui.form || []).filter(t => !on.includes(t))], size = l => l.reduce((n, t) => n + t.length + 2, 0);
+  const pick = t => { const l = on.includes(t) ? on.filter(v => v !== t) : [...on, t]; if (l.length > on.length && size(l) > FMAX) return toast(`본보기는 모두 ${FMAX.toLocaleString()}자까지 넣을 수 있습니다. 다른 문항을 먼저 빼 주세요.`); ui({ form: L }); prof({ form: l }); };
+  return html`<${F} l="교재에서 용어와 형식 본받기" id="ff"><input id="ff" type="file" multiple disabled=${S.busy.form} accept=".pdf,.hwp,.hwpx,.docx,.txt" onChange=${e => { readForm([...e.target.files]); e.target.value = ''; }}/><span class="mut">수능완성, 수능특강, 모의고사 파일을 넣으면 전개 방식, 서술·표현상 특징, 말하기 방식을 묻는 문항만 지문 없이 찾아 줍니다. 파일은 이 브라우저 안에서만 읽고, 고른 문항만 요청문에 들어갑니다.</span><//><${Busy} k="form"/>
+  ${L.length ? html`<div class="col" id="forms"><p><strong>본보기로 고른 문항 ${on.length}개</strong> <span class="mut">${size(on).toLocaleString()}자 / ${FMAX.toLocaleString()}자. 이번에 낼 갈래의 문항을 3~5개 고르면 알맞습니다.</span></p><div class="list">${L.map(t => html`<div class="col s" key=${t}><div class="row sb"><strong style="flex:1 1 220px">${t.split('\n')[0]}</strong><button class=${on.includes(t) ? 'b' : 'b p'} onClick=${() => pick(t)}>${on.includes(t) ? '빼기' : '본보기로 쓰기'}</button></div><details><summary>선지 보기</summary><p class="pre mut" style="margin-top:8px">${t.split('\n').slice(1).join('\n')}</p></details></div>`)}</div></div>` : null}`;
+}
 function Exam() {
   const c = cur(); if (!c) return html`<${Head} t="지필평가 만들기" p="지문과 진도에 맞춰 문항을 만들고 고칩니다."/><${NeedClass}/>`;
   const x = S.ui.ex, e = exam(), lib = list('library').filter(l => l.use !== '출제 완료' || x.pas?.includes(l.id)), pk = picked().map(l => l.id), T = S.ui.view === '교사용', all = list('exams').filter(v => v.cid === c.id && !v.held), P = picked(), J = jobs(P, x), n = J.reduce((a, j) => a + j.want.length, 0), M = swapMode(P), glued = P.filter(Sets.has), setN = (t, v) => sub('ex', { n: { ...x.n, [t]: v } }), gl = e ? groups(e).l : [], gk = S.ui.grp === 'all' || gl.some(g => g.k === S.ui.grp) ? S.ui.grp : gl[0]?.k;
@@ -415,7 +432,7 @@ function Exam() {
   ${M === '새로 만들기' ? html`<${Want} x=${x}/>` : null}
   ${M === '새로 만들기' && x.n['〈보기〉 추가'] && lib.some(l => !pk.includes(l.id)) ? html`<${F} l="〈보기〉에 넣을 작품이나 글" id="xr"><select id="xr" value=${pk.includes(x.ref) ? '' : x.ref} onChange=${v => sub('ex', { ref: v.target.value })}><option value="">AI가 〈보기〉를 씀</option>${lib.filter(l => !pk.includes(l.id) && l.text.length < 3000).map(l => html`<option value=${l.id}>${l.title}</option>`)}</select><span class="mut">자료함의 작품을 고르면 원문 그대로 〈보기〉에 넣고, 지문과 견주는 문항을 만듭니다.</span><//>` : null}
   ${HARDT() ? html`<${Gold}/>` : null}
-  <details><summary>국어 용어집 (${Object.values(Terms.SETS).reduce((n, v) => n + v.split(', ').length, 0)}개${S.prof.termAdd?.trim() ? ', 직접 더한 용어 있음' : ''})</summary><div class="col" style="margin-top:8px"><p class="mut">선지를 쓸 때 ‘소리를 통해’가 아니라 ‘청각적 심상’처럼 용어로 쓰게 합니다. 교과서와 다른 용어는 아래에서 맞춰 주세요. ‘내 문항 다듬기’에도 함께 쓰입니다.</p><${F} l="수업에서 쓰는 용어 더하기" id="ta"><${In} id="ta" rows="2" v=${S.prof.termAdd || ''} set=${v => prof({ termAdd: v.slice(0, 2000) })} placeholder="쉼표로 구분. 예: 시각적 이미지, 낯설게 하기"/><//><${F} l="가르치지 않아 뺄 용어" id="td"><${In} id="td" rows="2" v=${S.prof.termDrop || ''} set=${v => prof({ termDrop: v.slice(0, 2000) })} placeholder="쉼표로 구분. 예: 활유, 돈호법"/><//>${Object.entries(Terms.SETS).map(([k, v]) => html`<p key=${k}><strong>${k}</strong> <span class="mut">${v}</span></p>`)}</div></details>
+  <details><summary>국어 용어와 문항 형식 (용어 ${Object.values(Terms.SETS).reduce((n, v) => n + v.split(', ').length, 0)}개${S.prof.termAdd?.trim() ? ', 직접 더한 용어 있음' : ''}${S.prof.form?.length ? `, 교재 본보기 ${S.prof.form.length}개` : ''})</summary><div class="col" style="margin-top:8px"><p class="mut">선지를 쓸 때 ‘소리를 통해’가 아니라 ‘청각적 심상’처럼 용어로 쓰게 합니다. 교과서와 다른 용어는 아래에서 맞춰 주세요. ‘내 문항 다듬기’에도 함께 쓰입니다.</p><${F} l="수업에서 쓰는 용어 더하기" id="ta"><${In} id="ta" rows="2" v=${S.prof.termAdd || ''} set=${v => prof({ termAdd: v.slice(0, 2000) })} placeholder="쉼표로 구분. 예: 시각적 이미지, 낯설게 하기"/><//><${F} l="가르치지 않아 뺄 용어" id="td"><${In} id="td" rows="2" v=${S.prof.termDrop || ''} set=${v => prof({ termDrop: v.slice(0, 2000) })} placeholder="쉼표로 구분. 예: 활유, 돈호법"/><//><${Form}/>${Object.entries(Terms.SETS).map(([k, v]) => html`<p key=${k}><strong>${k}</strong> <span class="mut">${v}</span></p>`)}</div></details>
   <details><summary>성취기준 직접 고르기 (${x.std.length ? x.std.length + '개 고름' : '고르지 않으면 지문에 맞게 정합니다'})</summary><div class="list" style="margin-top:8px">${standards(c.sub).map(s => html`<button aria-pressed=${x.std.includes(s.c)} onClick=${() => sub('ex', { std: flip(x.std, s.c) })}><span><strong>[${s.c}]</strong> ${s.t}</span></button>`)}</div></details>
   <div class="row"><button class="b p" disabled=${S.busy.exam} onClick=${() => makeExam(!e)}>${e ? '이 시험지에 더하기' : '문항 만들기'}</button>${e ? html`<button class="b" disabled=${S.busy.exam} onClick=${() => makeExam(true)}>새 시험지로 만들기</button>` : null}</div></div></details>
   <${Busy} k="exam"/>
