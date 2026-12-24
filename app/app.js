@@ -302,7 +302,7 @@ function makeExam(fresh) {
   const eNow = fresh ? null : exam(), apart = J.some(j => j.tie) && eNow && (eNow.pas.length !== pas.length || eNow.pas.some(b => !pas.some(p => p.id === b.id)));
   const bad = apart ? '이 시험지에는 다른 지문이 있어 한 묶음으로 더할 수 없습니다. ‘새 시험지로 만들기’를 눌러 주세요.' : !pas.length ? '출제할 지문을 하나 이상 골라 주세요.' : !total ? '만들 문항을 하나 이상 골라 주세요.' : link && pas.length < 2 ? '지문 엮기는 지문이 두 개 이상 필요합니다.' : link && pas.reduce((a, p) => a + p.text.length, 0) > 60000 ? '엮을 지문이 모두 6만 자를 넘습니다. 지문을 줄여 주세요.' : !std.length ? '사용 중인 성취기준이 없습니다. 참고 자료를 확인해 주세요.' : '';
   if (bad) { S.busy['exam!'] = bad; return draw(); }
-  const B = Host.copy() ? 6 : 3;
+  const B = Host.copy() ? (HARDT() ? 4 : 6) : 3;
   work('exam', `문항 ${total}개를 만들고 있습니다. 몇 분 걸릴 수 있습니다.`, async (o, tell) => {
     const ref = await refs(['평가 지침'], ['지필', '배점', '서술형', '논술형', '난이도', '선행', '문항']);
     let e = fresh ? null : exam(); const made = [], bare = p => ({ id: p.id, title: p.title, kind: p.kind, text: p.text, cut: !!p.cut }), base = e ? e.pas : [];
@@ -355,7 +355,7 @@ function exportExam(e) {
 // 지문마다 한 번씩 부탁해 그 지문의 문항을 모두 더 어렵게 다시 쓴다
 function harderAll(e) {
   work('exam', '더 어려운 문항으로 다시 쓰고 있습니다.', async (o, tell) => {
-    const std = standards((S.d.classes.get(e.cid) || cur()).sub), N = Host.copy() ? 5 : 2, steps = groups(e).l.flatMap(g => { const l = g.l.map(z => z[0]).filter(q => q.stem); return Array.from({ length: Math.ceil(l.length / N) }, (_, i) => ({ g, l: l.slice(i * N, (i + 1) * N) })); }), done = [];
+    const std = standards((S.d.classes.get(e.cid) || cur()).sub), N = Host.copy() ? 4 : 2, steps = groups(e).l.flatMap(g => { const l = g.l.map(z => z[0]).filter(q => q.stem); return Array.from({ length: Math.ceil(l.length / N) }, (_, i) => ({ g, l: l.slice(i * N, (i + 1) * N) })); }), done = [];
     for (const [i, z] of steps.entries()) {
       const step = steps.length > 1 ? `${steps.length}번 중 ${i + 1}번째` : ''; tell(`${step ? step + ' · ' : ''}문항 ${z.l.length}개를 다시 쓰고 있습니다.`);
       const l = await AI.harder(z.l, z.g.k === '*' ? e.pas : z.g.pas, std, S.prof.gold || '', { ...o, modelTier: 'complex', step }); if (!S.d.exams.get(e.id)) return;

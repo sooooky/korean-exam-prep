@@ -70,9 +70,10 @@ const Host = (() => {
   }
 
   // ---------- 붙여 넣은 답에서 JSON 찾기
-  function parse(t) {
+  function parse(t, ok = () => true) {
+    let first;
     const src = t.replace(/^\uFEFF/, ''), tries = [...src.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map(m => m[1]); tries.push(src);
-    for (const s of tries) for (let a = 0, n = 0; a < s.length && n < 30; a++) {
+    for (const s of tries) for (let a = 0, n = 0; a < s.length && n < 300; a++) {
       if (s[a] !== '[' && s[a] !== '{') continue; n++;
       let depth = 0, str = false, end = -1, fix = '';
       for (let i = a; i < s.length; i++) { const c = s[i];
@@ -80,12 +81,12 @@ const Host = (() => {
         if (c === '"') str = true; else if (c === '[' || c === '{') depth++; else if (c === ']' || c === '}') { depth--; fix = fix.replace(/,\s*$/, ''); }
         fix += c; if (!depth) { end = i; break; } }
       if (end < 0) continue;
-      try { return JSON.parse(fix); } catch {}
+      try { const v = JSON.parse(fix); if (ok(v)) return v; first ??= v; a = end; } catch {}
     }
-    return undefined;
+    return first;
   }
   const fits = (v, has) => !has || (has.arr ? Array.isArray(v) && (v.length ? v.some(z => z && typeof z === 'object' && has.k in z) : !!has.empty) : !!v && !Array.isArray(v) && typeof v === 'object' && has.k in v);
-  const CODE = '\n\n답 전체를 json 코드 블록 하나에 넣어 주세요. 코드 블록 밖에는 아무것도 쓰지 않습니다.';
+  const CODE = '\n\n답 전체를 json 코드 블록 하나에 넣어 주세요. 코드 블록 밖에는 아무것도 쓰지 않습니다.', WORK = '\n\n위 ‘작업 순서’의 생각과 초안은 코드 블록 밖에 쓰고, 마지막에 완성한 답 전체를 json 코드 블록 하나에 넣어 주세요. 코드 블록은 하나만 씁니다.';
 
   // ---------- AI: 설정에 따라 두 방식 중 하나로 보낸다
   const cfg = () => rows.get(NOBACK) || { mode: 'copy' };
@@ -95,10 +96,10 @@ const Host = (() => {
     if (o.signal?.aborted) return no({ code: 'cancelled' });
     const done = f => v => { o.signal?.removeEventListener('abort', stop); asker(null); f(v); }, stop = () => done(no)({ code: 'cancelled' });
     o.signal?.addEventListener('abort', stop);
-    asker({ prompt: prompt + (wantJson ? CODE : ''), kind: o.kind || '', step: o.step || '', images: o.images?.length || 0, web: !!o.webSearch, secret: !!o.secret, stop, give: t => {
+    asker({ prompt: prompt + (wantJson ? o.draft ? WORK : CODE : ''), kind: o.kind || '', step: o.step || '', images: o.images?.length || 0, web: !!o.webSearch, secret: !!o.secret, stop, give: t => {
       if (!t.trim()) return '받은 답을 붙여 넣어 주세요.';
       if (!wantJson) { done(ok)(t.trim()); return ''; }
-      const v = parse(t); if (v === undefined) return '답을 읽지 못했습니다. AI가 답을 끝까지 썼는지 보고, 코드 블록의 복사 단추로 복사해 붙여 넣어 주세요.';
+      const v = parse(t, v => fits(v, o.has)); if (v === undefined) return '답을 읽지 못했습니다. AI가 답을 끝까지 썼는지 보고, 코드 블록의 복사 단추로 복사해 붙여 넣어 주세요.';
       if (!fits(v, o.has)) return '이 요청의 답이 아닌 것 같습니다. 방금 복사한 요청문의 답인지 확인해 주세요.';
       done(ok)(v); return ''; } });
   });
@@ -139,7 +140,7 @@ const Host = (() => {
     } catch (e) { throw why(e); }
   }
   const sample = async (p, o = {}) => cfg().mode === 'key' ? { text: await call(p, o) } : { text: await ask(p, o, false) };
-  sample.json = async (p, o = {}) => { if (cfg().mode !== 'key') return ask(p, o, true); const v = parse(await call(p, o)); if (v === undefined || !fits(v, o.has)) throw { code: 'invalid_json' }; return v; };
+  sample.json = async (p, o = {}) => { if (cfg().mode !== 'key') return ask(p, o, true); const v = parse(await call(p + (o.draft ? WORK : ''), o), v => fits(v, o.has)); if (v === undefined || !fits(v, o.has)) throw { code: 'invalid_json' }; return v; };
   sample.limits = async () => ({ webSearch: true, images: { maxCount: 5 } });
 
   const downloads = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); } };
